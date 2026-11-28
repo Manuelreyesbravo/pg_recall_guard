@@ -111,10 +111,15 @@ A plain table is read with `ONLY`: an inheritance child is not covered by the
 parent's index, and until 0.2.5 one diluted the measurement of a broken index until
 it read as healthy. `test/audit.sh` pins both against a control.
 
-**Measuring an index runs nothing its table's owner wrote** (0.2.6). The sampled
+**Measuring a domain column runs none of the domain's code** (0.2.6). The sampled
 vector is cast to the column's base type, not to the column's type: on a domain
 column that cast would evaluate the domain's `CHECK` constraints -- functions their
 owner may add after the index was approved -- as whoever runs `check()`.
+
+**Row level security is not bypassed.** A role the table's policies apply to runs
+them while it measures, and measures the filtered query rather than the index: the
+policy removes rows after the index has picked its candidates, so a healthy index
+can read `critical`. Run `check()` as a role the policies do not apply to.
 
 ## It measures the index you approved, from any session
 
