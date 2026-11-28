@@ -22,6 +22,8 @@
 #         rows, which reads as "all fine".
 #   RG-S2 (review of 0.2.11) row level security that applied to the caller was measured:
 #         a healthy index read critical for the monitoring role the README describes.
+#   RG-S3 (review of 0.2.11) the column was named as the index names it, which RENAME COLUMN
+#         does not change: check() could not measure the index after a rename.
 #
 # Needs pgvector. Run against the throwaway cluster: test/cluster.sh init && start.
 
@@ -311,6 +313,20 @@ q -q -c "revoke all on recall_guard.vector_indexes, recall_guard.baselines, reca
      -c "revoke usage on sequence recall_guard.measurements_id_seq from $TENANT" \
      -c "revoke usage on schema recall_guard from $TENANT" \
      -c "revoke all on quarters, rls_seen from $TENANT" >/dev/null
+
+echo "RG-S3 (review of 0.2.11): a baseline survives renaming the indexed column"
+q -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+CREATE TABLE renamed (id int, emb vector(16));
+INSERT INTO renamed SELECT id, emb FROM flat;
+CREATE INDEX renamed_hnsw ON renamed USING hnsw (emb vector_l2_ops);
+ANALYZE renamed;
+SELECT recall_guard.approve('renamed_hnsw', 10, 20);
+ALTER TABLE renamed RENAME COLUMN emb TO embedding;
+SQL
+check "control: the index's own column keeps the old name" "old_name=t" \
+    "$(q -c "select 'old_name=' || (attname = 'emb') from pg_attribute where attrelid = 'renamed_hnsw'::regclass")"
+check "check() still measures the index" "public.renamed_hnsw|ok" \
+    "$(q -c "select index_name || '|' || verdict from recall_guard.check() where index_name = 'public.renamed_hnsw'")"
 
 echo "RG-08: baselines and measurements survive pg_dump and restore"
 q -q -c "select recall_guard.approve('flat_hnsw', 10, 30)" >/dev/null

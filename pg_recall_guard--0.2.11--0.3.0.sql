@@ -7,8 +7,47 @@
 --     policies removed rows after the index had chosen its candidates, so a healthy index read
 --     critical for a monitoring role with the grants the README lists (test/audit.sh RG-S2).
 --     measure() and evaluate_query() raise, and check() answers COULD NOT MEASURE.
+--   * vector_indexes reads the indexed column's name from the table, not from the index.
+--     RENAME COLUMN does not rename the index's own column, so after one measure() looked for a
+--     column that no longer exists, and check() answered COULD NOT MEASURE on a healthy index
+--     (RG-S3). An expression index now has no column name, and measure() refuses it before it
+--     samples the table, with the error evaluate_query() gives.
 
 \echo Use "ALTER EXTENSION pg_recall_guard UPDATE TO '0.3.0'" to load this file. \quit
+
+CREATE OR REPLACE VIEW recall_guard.vector_indexes AS
+SELECT
+    i.indexrelid                              AS index_oid,
+    -- Qualified always, never regclass::text: that one depends on the reader's
+    -- search_path, and this name is stored and read back by other sessions.
+    -- format() over two `name` columns would come out with collation "C", and a
+    -- view column cannot change collation: keep the one regclass::text had.
+    pg_catalog.format('%I.%I', n.nspname, c.relname) COLLATE pg_catalog."default" AS index_name,
+    n.nspname                                 AS schema_name,
+    t.relname                                 AS table_name,
+    a.attname                                 AS column_name,
+    am.amname                                 AS access_method,
+    op.oprname                                AS operator,
+    -- The operator does NOT live in pg_catalog but wherever the extension that brings
+    -- it was installed, so its schema is read from the catalog instead of assumed.
+    -- Assuming pg_catalog gives "operator does not exist: vector pg_catalog.<=> vector".
+    opn.nspname                               AS operator_schema,
+    oc.opcname                                AS opclass,
+    pg_catalog.pg_relation_size(i.indexrelid) AS index_bytes
+FROM pg_catalog.pg_index i
+JOIN pg_catalog.pg_class     c  ON c.oid  = i.indexrelid
+JOIN pg_catalog.pg_class     t  ON t.oid  = i.indrelid
+JOIN pg_catalog.pg_namespace n  ON n.oid  = t.relnamespace
+JOIN pg_catalog.pg_am        am ON am.oid = c.relam
+JOIN pg_catalog.pg_opclass   oc ON oc.oid = i.indclass[0]
+-- The table's column, not the index's: RENAME COLUMN renames only the first. An
+-- expression index has none.
+LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+JOIN pg_catalog.pg_amop      ao ON ao.amopfamily = oc.opcfamily AND ao.amoppurpose = 'o'
+JOIN pg_catalog.pg_operator  op ON op.oid = ao.amopopr
+JOIN pg_catalog.pg_namespace opn ON opn.oid = op.oprnamespace
+WHERE i.indisvalid
+  AND n.nspname NOT IN ('pg_catalog', 'information_schema');
 
 CREATE OR REPLACE FUNCTION recall_guard.evaluate_query(
     p_index regclass, p_vector text, p_k integer DEFAULT 10, p_exclude tid DEFAULT NULL,
@@ -185,6 +224,9 @@ BEGIN
     SELECT * INTO v FROM recall_guard.vector_indexes WHERE index_oid = p_index;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'pg_recall_guard: % is not a vector index', p_index;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_index i WHERE i.indexrelid = p_index AND (i.indkey[0] = 0 OR i.indpred IS NOT NULL)) THEN
+        RAISE EXCEPTION 'pg_recall_guard: % is an expression or partial index, which this cannot measure', v.index_name;
     END IF;
 
     SELECT CASE WHEN t.relkind = 'p' THEN format('%I.%I', v.schema_name, v.table_name)

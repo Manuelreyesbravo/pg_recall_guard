@@ -170,8 +170,8 @@ them must be updated:
 - **By name.** A baseline names its index; an index dropped and created again with
   the same name, or another schema renamed into its place, inherits it. Re-approve
   after such a change. A temporary index cannot be approved. Renaming the indexed
-  column also breaks the baseline: `check()` answers `COULD NOT MEASURE` until the
-  index is created again.
+  column does not break a baseline (0.3.0; up to 0.2.11 `check()` answered
+  `COULD NOT MEASURE` after one).
 - `check()` takes a lock on each table it measures and keeps it until its
   transaction ends, so a schema change on any of those tables waits, and the
   queries behind that change wait too: run it with `lock_timeout` set.
