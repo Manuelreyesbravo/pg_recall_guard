@@ -156,10 +156,11 @@ them must be updated:
 
 - **The index, under the settings it was approved with.** `approve()` records the
   search settings (`hnsw.*`, `ivfflat.*`, `diskann.*`) and `check()` measures under
-  them, so no role can make a degraded index pass with a `SET`, and every
-  measurement records what it ran under. The other side of that choice: `check()`
-  measures the index, not the application's configuration -- if someone lowers
-  `ivfflat.probes` for the whole application, this does not see it.
+  them, so a `SET` in the checking session does not change the verdict, and every
+  measurement records what it ran under. An access method whose settings have
+  another prefix is measured under the caller's settings. The other side of that
+  choice: `check()` measures the index, not the application's configuration -- if
+  someone lowers `ivfflat.probes` for the whole application, this does not see it.
 - **A random sample of the rows that have a vector**, not contiguous rows.
 - **Only what the caller may read.** `baselines` and `measurements` show a role only
   the rows of indexes on tables it may read; the owner (and so `pg_dump`) sees all.
