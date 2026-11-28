@@ -14,14 +14,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DATA=${RECALL_CLUSTER:-$ROOT/.testcluster}
 PORT=${PGPORT:-5496}
 
-# PostgreSQL looks for control files in the `extension/` SUBDIRECTORY of each
+# PostgreSQL looks for control files in the `extension/` subdirectory of each
 # extension_control_path element, the way $system means SHAREDIR/extension.
-# This used to point at the repo root, which has no such subdirectory, so the
-# element matched nothing and every suite silently ran against the copy
-# installed in SHAREDIR -- whatever version was last `make install`ed, not the
-# code in this repo. Found when 0.5.0 was written and the test still reported
-# 0.4.1's behaviour. Links, not copies, so an edit is seen without re-init; made
-# again on start so a new upgrade script is picked up too.
+# The repo root has no such subdirectory: pointed there, the suites would test
+# whatever version was last installed in SHAREDIR, not this repo. Links, not
+# copies, so an edit is seen without re-init; made again on start so a new
+# upgrade script is picked up too.
 EXT=$DATA/ext
 link_scripts() {
     rm -rf "$EXT" && mkdir -p "$EXT/extension"

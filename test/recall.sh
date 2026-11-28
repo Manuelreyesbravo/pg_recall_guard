@@ -10,10 +10,8 @@
 # BOTH HALVES, because a guard that always says "ok" passes the easy half and one
 # that always alarms passes the other:
 #   * with the same settings it was approved with, check() says `ok`;
-#   * with the index degraded (hnsw.ef_search = 2: the graph returns almost none of
-#     what it should), check() says `critical`.
-# Measured when it was written (PG 19beta2, pgvector): approved 1.0000, unchanged
-# 1.0000 ok, degraded 0.1000 critical.
+#   * with the index rebuilt under the same name with bad parameters (m = 2),
+#     check() says `critical`.
 #
 #   PG_CONFIG=/path/to/pg_config test/cluster.sh init
 #   PG_CONFIG=/path/to/pg_config test/cluster.sh start
