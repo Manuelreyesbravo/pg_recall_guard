@@ -13,7 +13,7 @@ still returns *k* plausible rows, with no error and nothing in the log: you find
 out when a user says the search "feels worse", or when you happen to run a
 benchmark.
 
-This extension measures the recall of any vector index against exact ground truth,
+This extension measures the recall of a vector index against exact ground truth,
 records the number you accepted as good, and tells you when it drifts.
 
 ```sql
@@ -42,14 +42,17 @@ SELECT * FROM recall_guard.check();
 --  public.items_hnsw |   0.9800 |  0.8100 | -0.1700 | critical
 ```
 
-## Works with any vector index, because it never names one
+## Finds vector indexes through the catalog
 
 Indexes are found through `pg_amop.amoppurpose = 'o'` — access methods that can
 answer an `ORDER BY` on a distance operator. That is a PostgreSQL property, not an
-extension's, so it covers **hnsw** and **ivfflat** (pgvector), **diskann**
-(pgvectorscale), **gist** and **spgist**, and whatever ships next, with no change
-here. The tests exercise hnsw, ivfflat and gist; diskann and spgist are covered by the
-same catalog property but are not in the test suite.
+extension's, so it finds **hnsw** and **ivfflat** (pgvector), **diskann**
+(pgvectorscale), **gist** and **spgist**, and later access methods, with no change
+here. The tests exercise hnsw, ivfflat and gist; spgist on `point` measures too;
+diskann is found the same way but has not been tried. An index is listed when its
+operator family can order by a distance, even one that is not for the column's own
+type: a gist index on a `box` column is listed, and measuring it says that the plan
+did not use the index.
 
 Measured with `bench/ef_search.sh` on PostgreSQL 13.23 and pgvector 0.8.6, over a
 generated dataset of 20,000 `vector(64)` rows (uniform, fixed seed; hnsw with the
