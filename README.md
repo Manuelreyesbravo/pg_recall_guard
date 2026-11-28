@@ -116,10 +116,11 @@ vector is cast to the column's base type, not to the column's type: on a domain
 column that cast would evaluate the domain's `CHECK` constraints -- functions their
 owner may add after the index was approved -- as whoever runs `check()`.
 
-**Row level security is not bypassed.** A role the table's policies apply to runs
-them while it measures, and measures the filtered query rather than the index: the
-policy removes rows after the index has picked its candidates, so a healthy index
-can read `critical`. Run `check()` as a role the policies do not apply to.
+**A table whose row level security applies to the caller is not measured** (0.3.0).
+Its policies would run as that role and remove rows after the index has picked its
+candidates, so a healthy index would read `critical`. `measure()` raises instead,
+and `check()` answers `COULD NOT MEASURE`. Up to 0.2.11 it measured, and read
+`critical` on a healthy index.
 
 ## It measures the index you approved, from any session
 
@@ -188,7 +189,10 @@ GRANT SELECT, INSERT ON recall_guard.measurements TO monitor;
 GRANT USAGE ON SEQUENCE recall_guard.measurements_id_seq TO monitor;
 ```
 
-It then sees and measures only the baselines of tables it may read. Approving stays with
+It then sees and measures only the baselines of tables it may read. A table with row
+level security is measured only by a role its policies do not apply to: the table's
+owner (unless the table forces row security), a superuser, or a role with
+`BYPASSRLS`. Approving stays with
 whom you grant `INSERT`/`UPDATE` on `baselines`. Up to 0.2.9 even these grants were not
 enough: a helper `measure()` calls was revoked from `PUBLIC` (fixed in 0.2.10;
 `make check-audit` RG-S1).

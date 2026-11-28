@@ -20,6 +20,8 @@
 #   RG-14 measure() reset the caller's planner settings; NULL arguments gave raw syntax errors.
 #   RG-08 baselines and measurements were not dumped: after a restore check() returned no
 #         rows, which reads as "all fine".
+#   RG-S2 (review of 0.2.11) row level security that applied to the caller was measured:
+#         a healthy index read critical for the monitoring role the README describes.
 #
 # Needs pgvector. Run against the throwaway cluster: test/cluster.sh init && start.
 
@@ -272,6 +274,43 @@ q -q -c "revoke select on public.flat from $TENANT" \
      -c "revoke all on recall_guard.vector_indexes, recall_guard.baselines, recall_guard.measurements from $TENANT" \
      -c "revoke usage on sequence recall_guard.measurements_id_seq from $TENANT" \
      -c "revoke usage on schema recall_guard from $TENANT" >/dev/null
+
+echo "RG-S2 (review of 0.2.11): row level security that applies to the caller is refused"
+q -q -v ON_ERROR_STOP=1 >/dev/null <<SQL
+CREATE TABLE rls_seen (who text);
+GRANT INSERT ON rls_seen TO $TENANT;
+CREATE FUNCTION rls_saw(id int) RETURNS boolean LANGUAGE plpgsql AS \$f\$
+BEGIN
+    INSERT INTO public.rls_seen VALUES (current_user);
+    RETURN id % 4 = 0;
+END \$f\$;
+CREATE TABLE quarters (id int, emb vector(16));
+INSERT INTO quarters SELECT id, emb FROM flat;
+CREATE INDEX quarters_hnsw ON quarters USING hnsw (emb vector_l2_ops);
+ANALYZE quarters;
+ALTER TABLE quarters ENABLE ROW LEVEL SECURITY;
+CREATE POLICY one_in_four ON quarters FOR SELECT TO $TENANT USING (rls_saw(id));
+GRANT SELECT ON quarters TO $TENANT;
+GRANT USAGE ON SCHEMA recall_guard TO $TENANT;
+GRANT SELECT ON recall_guard.vector_indexes, recall_guard.baselines TO $TENANT;
+GRANT SELECT, INSERT ON recall_guard.measurements TO $TENANT;
+GRANT USAGE ON SEQUENCE recall_guard.measurements_id_seq TO $TENANT;
+SELECT recall_guard.approve('quarters_hnsw', 10, 30);
+SQL
+check "control: the policy applies to the role" "rls=t" \
+    "$(qt -c "select 'rls=' || row_security_active('public.quarters')")"
+check "control: the owner's check() measures the table" "public.quarters_hnsw|ok" \
+    "$(q -c "select index_name || '|' || verdict from recall_guard.check() where index_name = 'public.quarters_hnsw'")"
+check "the role's check() does not measure it" "COULD NOT MEASURE: pg_recall_guard: row level security" \
+    "$(qt -c "select verdict from recall_guard.check() where index_name = 'public.quarters_hnsw'")"
+check "  ...and runs none of the policy" "ran=0" \
+    "$(q -c "select 'ran=' || count(*) from rls_seen where who = '$TENANT'")"
+check "  ...nor does evaluate_query()" "row level security applies" \
+    "$(qt -c "select recall_guard.evaluate_query('quarters_hnsw', array_fill(0.5, array[16])::vector::text, 10)")"
+q -q -c "revoke all on recall_guard.vector_indexes, recall_guard.baselines, recall_guard.measurements from $TENANT" \
+     -c "revoke usage on sequence recall_guard.measurements_id_seq from $TENANT" \
+     -c "revoke usage on schema recall_guard from $TENANT" \
+     -c "revoke all on quarters, rls_seen from $TENANT" >/dev/null
 
 echo "RG-08: baselines and measurements survive pg_dump and restore"
 q -q -c "select recall_guard.approve('flat_hnsw', 10, 30)" >/dev/null
