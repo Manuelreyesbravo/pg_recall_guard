@@ -4,6 +4,21 @@ Versions are released on [PGXN](https://pgxn.org/dist/pg_recall_guard/). Each
 upgrade script (`pg_recall_guard--OLD--NEW.sql`) documents, in its own header,
 exactly what changed and why; that is the authoritative per-version record.
 
+## Unreleased
+
+Documentation only so far; no object changes.
+
+* README: what lowers the recall of an approximate index (rows deleted or updated in
+  an hnsw index before VACUUM, an ivfflat index built from data that has changed);
+  the quickstart needs an index to measure; the self-match row counts against
+  `hnsw.ef_search`; row level security applies to the role that measures, and can
+  make a healthy index read `critical`; a `SET` still changes the verdict for access
+  methods whose settings are not `hnsw.*`, `ivfflat.*` or `diskann.*`; renaming the
+  indexed column breaks its baseline; `check()` keeps its locks until its
+  transaction ends; a gist index on `box` is listed but cannot be measured;
+  PostgreSQL 14 is out of support.
+* META.json: the abstract says the problem instead of the mechanism.
+
 ## 0.2.11 -- 2026-11-25
 
 Documentation only; no object changes (`ALTER EXTENSION pg_recall_guard UPDATE` moves the
