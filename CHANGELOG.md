@@ -9,9 +9,10 @@ exactly what changed and why; that is the authoritative per-version record.
 * **A table whose row level security applies to the caller is not measured.** Its policies
   ran as that role and removed rows after the index had chosen its candidates, so a healthy
   index read `critical` for the monitoring role the README describes. `measure()` and
-  `evaluate_query()` raise, and `check()` answers `COULD NOT MEASURE`: a monitor that read
-  `critical` for such a table reads that now. Measure it as the table's owner, a superuser or
-  a role with `BYPASSRLS` (`make check-audit` RG-S2).
+  `evaluate_query()` raise, and `check()` answers `COULD NOT MEASURE`: a monitor that saw
+  `critical` for such a table sees that instead. Measure it as the table's owner (unless the
+  table forces row security), a superuser or a role with `BYPASSRLS` (`make check-audit`
+  RG-S2).
 * **Renaming the indexed column keeps the baseline.** `vector_indexes` named the column as
   the index does, and `RENAME COLUMN` does not rename the index's column, so `check()`
   answered `COULD NOT MEASURE` after a rename (RG-S3). An expression index is refused by

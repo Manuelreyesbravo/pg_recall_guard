@@ -119,8 +119,8 @@ owner may add after the index was approved -- as whoever runs `check()`.
 **A table whose row level security applies to the caller is not measured** (0.3.0).
 Its policies would run as that role and remove rows after the index has picked its
 candidates, so a healthy index would read `critical`. `measure()` raises instead,
-and `check()` answers `COULD NOT MEASURE`. Up to 0.2.11 it measured, and read
-`critical` on a healthy index.
+and `check()` answers `COULD NOT MEASURE`. Up to 0.2.11 such a table was measured,
+and a healthy index could read `critical`.
 
 ## It measures the index you approved, from any session
 
