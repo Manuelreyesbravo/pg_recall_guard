@@ -66,7 +66,7 @@ details in `bench/results.md`):
 | 40 (default) | 0.910 – 0.914 |
 | 100 | 0.949 – 0.954 |
 
-## It is built so it cannot flatter itself
+## What it checks before it reports a number
 
 Two failure modes would produce a reassuring `1.0000` that means nothing. Both are
 checked rather than assumed:
@@ -249,15 +249,10 @@ pgvectorscale or anything else whose access method can order by a distance.
 
 ## Prior art, and where this differs
 
-VectorChord 0.5 added `vchordrq_evaluate_query_recall` and query sampling — a good
-design, and this extension borrows the shape of it. But by their own documentation
-it is *"not supported by vchordg"*: it works for their IVF+RaBitQ index only. That
-is a rational choice for a vendor and a gap for everyone else, since each vector
-extension has an incentive to measure its own index and none has an incentive to
-measure the others'.
-
-`pg_recall_guard` is the neutral version: it belongs to no index, so it can watch
-all of them.
+VectorChord 0.5 added `vchordrq_evaluate_query_recall` and query sampling, and
+this extension borrows their shape. VectorChord's function measures VectorChord's
+own index; `pg_recall_guard` measures the indexes it finds through the catalog,
+whichever extension provides them.
 
 ## Tests
 
@@ -272,8 +267,7 @@ They are split on purpose. `installcheck` covers what must hold on any PostgreSQ
 — the extension loads, discovery invents nothing, and pointing it at a plain btree
 fails with a message that says where to look. `installcheck-vector` builds a real
 HNSW index and asserts the thing that matters: that **recall collapses when the
-index is throttled**. If it did not, the tool would not be measuring anything and
-every other number it prints would be decorative.
+index is throttled**. If it did not, the tool would not be measuring anything.
 
 Assertions are ranges, not exact values, because `measure()` samples queries at
 random — a test demanding `0.9000` would fail every few runs, and a test that
@@ -302,9 +296,8 @@ What it does **not** mean, and is worth knowing before you rely on it:
   reasonable proxy for real traffic, not real traffic. Capturing actual queries
   needs an executor hook in C, which this does not have.
 
-Treat the recall numbers it reports as trustworthy and its coverage as narrow.
-Reports from other datasets, dimensions and index parameters are the single most
-useful thing anyone could send.
+Its coverage is narrow. Reports from other datasets, dimensions and index
+parameters are the most useful thing anyone could send.
 
 ## License
 
