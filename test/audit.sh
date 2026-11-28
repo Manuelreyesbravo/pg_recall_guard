@@ -279,11 +279,13 @@ q -q -c "revoke select on public.flat from $TENANT" \
 
 echo "RG-S2 (review of 0.2.11): row level security that applies to the caller is refused"
 q -q -v ON_ERROR_STOP=1 >/dev/null <<SQL
-CREATE TABLE rls_seen (who text);
-GRANT INSERT ON rls_seen TO $TENANT;
+-- A sequence, not a table: check() rolls back what a failed measurement wrote, and
+-- nextval() is never rolled back.
+CREATE SEQUENCE rls_seen;
+GRANT USAGE ON SEQUENCE rls_seen TO $TENANT;
 CREATE FUNCTION rls_saw(id int) RETURNS boolean LANGUAGE plpgsql AS \$f\$
 BEGIN
-    INSERT INTO public.rls_seen VALUES (current_user);
+    PERFORM nextval('public.rls_seen');
     RETURN id % 4 = 0;
 END \$f\$;
 CREATE TABLE quarters (id int, emb vector(16));
@@ -306,13 +308,13 @@ check "control: the owner's check() measures the table" "public.quarters_hnsw|ok
 check "the role's check() does not measure it" "COULD NOT MEASURE: pg_recall_guard: row level security" \
     "$(qt -c "select verdict from recall_guard.check() where index_name = 'public.quarters_hnsw'")"
 check "  ...and runs none of the policy" "ran=0" \
-    "$(q -c "select 'ran=' || count(*) from rls_seen where who = '$TENANT'")"
+    "$(q -c "select 'ran=' || case when is_called then last_value else 0 end from rls_seen")"
 check "  ...nor does evaluate_query()" "row level security applies" \
     "$(qt -c "select recall_guard.evaluate_query('quarters_hnsw', array_fill(0.5, array[16])::vector::text, 10)")"
 q -q -c "revoke all on recall_guard.vector_indexes, recall_guard.baselines, recall_guard.measurements from $TENANT" \
      -c "revoke usage on sequence recall_guard.measurements_id_seq from $TENANT" \
      -c "revoke usage on schema recall_guard from $TENANT" \
-     -c "revoke all on quarters, rls_seen from $TENANT" >/dev/null
+     -c "revoke all on quarters from $TENANT" -c "revoke all on sequence rls_seen from $TENANT" >/dev/null
 
 echo "RG-S3 (review of 0.2.11): a baseline survives renaming the indexed column"
 q -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
