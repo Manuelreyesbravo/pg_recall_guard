@@ -3,14 +3,17 @@
 
 -- pg_recall_guard 0.2.11 -> 0.3.0
 --
+-- Two bugs found in review of 0.2.11, each with its tooth in test/audit.sh, and the object
+-- comments restated.
+--
 --   * A table whose row level security applies to the caller is refused, not measured. Its
 --     policies removed rows after the index had chosen its candidates, so a healthy index read
 --     critical for a monitoring role with the grants the README lists (test/audit.sh RG-S2).
 --     measure() and evaluate_query() raise, and check() answers COULD NOT MEASURE.
 --   * vector_indexes reads the indexed column's name from the table, not from the index.
---     RENAME COLUMN does not rename the index's own column, so after one measure() looked for a
---     column that no longer exists, and check() answered COULD NOT MEASURE on a healthy index
---     (RG-S3). An expression index now has no column name, and measure() refuses it before it
+--     RENAME COLUMN does not rename the index's own column, so after a rename measure() looked
+--     for a column that no longer exists, and check() answered COULD NOT MEASURE on a healthy
+--     index (RG-S3). An expression index now has no column name, and measure() refuses it before it
 --     samples the table, with the error evaluate_query() gives.
 --   * The object comments of vector_indexes, baselines and check() say what each one is,
 --     without the claim that the view works for any vector extension, and the comments inside
@@ -43,8 +46,8 @@ JOIN pg_catalog.pg_class     t  ON t.oid  = i.indrelid
 JOIN pg_catalog.pg_namespace n  ON n.oid  = t.relnamespace
 JOIN pg_catalog.pg_am        am ON am.oid = c.relam
 JOIN pg_catalog.pg_opclass   oc ON oc.oid = i.indclass[0]
--- The table's column, not the index's: RENAME COLUMN renames only the first. An
--- expression index has none.
+-- The table's column, not the index's: RENAME COLUMN does not rename the index's
+-- own. An expression index has none.
 LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
 JOIN pg_catalog.pg_amop      ao ON ao.amopfamily = oc.opcfamily AND ao.amoppurpose = 'o'
 JOIN pg_catalog.pg_operator  op ON op.oid = ao.amopopr
@@ -109,9 +112,10 @@ BEGIN
     -- Under row level security the query would be the policy's, not the index's:
     -- rows the policy removes after the index has chosen read as misses.
     IF row_security_active(v_table::regclass) THEN
-        RAISE EXCEPTION 'pg_recall_guard: row level security applies to % for this role',
-                format('%I.%I', v.schema_name, v.table_name)
-            USING HINT = 'Measure it as a role the table''s policies do not apply to.';
+        RAISE EXCEPTION
+            'pg_recall_guard: row level security applies to % for this role',
+            format('%I.%I', v.schema_name, v.table_name)
+            USING HINT = 'Measure it as a role its policies do not apply to.';
     END IF;
 
     -- Each neighbour with its distance: recall is judged by distance, so that two
@@ -227,6 +231,7 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'pg_recall_guard: % is not a vector index', p_index;
     END IF;
+    -- Before the table is read: the view gives an expression index no column.
     IF EXISTS (SELECT 1 FROM pg_index i WHERE i.indexrelid = p_index AND (i.indkey[0] = 0 OR i.indpred IS NOT NULL)) THEN
         RAISE EXCEPTION 'pg_recall_guard: % is an expression or partial index, which this cannot measure', v.index_name;
     END IF;
@@ -239,9 +244,10 @@ BEGIN
     -- Under row level security the query would be the policy's, not the index's:
     -- rows the policy removes after the index has chosen read as misses.
     IF row_security_active(v_table::regclass) THEN
-        RAISE EXCEPTION 'pg_recall_guard: row level security applies to % for this role',
-                format('%I.%I', v.schema_name, v.table_name)
-            USING HINT = 'Measure it as a role the table''s policies do not apply to.';
+        RAISE EXCEPTION
+            'pg_recall_guard: row level security applies to % for this role',
+            format('%I.%I', v.schema_name, v.table_name)
+            USING HINT = 'Measure it as a role its policies do not apply to.';
     END IF;
 
     -- At random, among the rows that have a vector. A large table is thinned with
