@@ -4,10 +4,14 @@
 
 **Watch vector indexes for recall drift against a baseline you approved.**
 
-A degraded ANN index does not fail. It returns *k* plausible neighbours and never
-mentions that four of the ten good ones were left out. No error, no log entry, no
-alert — you find out when a user tells you the search "feels worse", or when you
-happen to run a benchmark months later.
+An approximate index (hnsw, ivfflat) trades some recall for speed, and how much
+it gives up changes with the data. Rows deleted or updated in an hnsw index keep
+their place in its graph until VACUUM, and a search finds fewer live neighbours;
+an ivfflat index keeps the lists it computed at CREATE INDEX, and rows added later
+that look different are searched less well until the index is rebuilt. The query
+still returns *k* plausible rows, with no error and nothing in the log: you find
+out when a user says the search "feels worse", or when you happen to run a
+benchmark.
 
 This extension measures the recall of any vector index against exact ground truth,
 records the number you accepted as good, and tells you when it drifts.
