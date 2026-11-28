@@ -54,17 +54,18 @@ operator family can order by a distance, even one that is not for the column's o
 type: a gist index on a `box` column is listed, and measuring it says that the plan
 did not use the index.
 
-Measured with `bench/ef_search.sh` on PostgreSQL 13.23 and pgvector 0.8.6, over a
+Measured with `bench/ef_search.sh` on PostgreSQL 19.0 and pgvector 0.8.6, over a
 generated dataset of 20,000 `vector(64)` rows (uniform, fixed seed; hnsw with the
-default `m` and `ef_construction`; k = 10, 100 sampled queries, three runs each;
-details in `bench/results.md`):
+default `m` and `ef_construction`; k = 10, 100 sampled queries). The index was built
+four times, since its build is not seeded, and measured three times per build;
+details in `bench/results.md`:
 
 | `hnsw.ef_search` | measured recall |
 |---|---|
-| 1 | 0.002 – 0.003 |
-| 10 | 0.825 – 0.847 |
-| 40 (default) | 0.910 – 0.914 |
-| 100 | 0.949 – 0.954 |
+| 1 | 0.000 – 0.005 |
+| 10 | 0.828 – 0.863 |
+| 40 (default) | 0.881 – 0.927 |
+| 100 | 0.936 – 0.968 |
 
 ## What it checks before it reports a number
 
