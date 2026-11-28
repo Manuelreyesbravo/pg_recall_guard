@@ -2,7 +2,7 @@
    "name": "pg_recall_guard",
    "abstract": "Notice when a vector index starts missing nearest neighbours it used to find",
    "description": "pg_recall_guard measures the recall of a vector index against exact ground truth, records the value you accepted as good, and reports when it falls. An approximate index returns k rows with no error however many of the true neighbours it missed, and that changes as rows are deleted, updated or added. It finds indexes through the catalog; tested with hnsw and ivfflat (pgvector), gist and spgist.",
-   "version": "0.2.11",
+   "version": "0.3.0",
    "maintainer": [
       "Manuel Reyes Bravo <manuelreyesbravo@gmail.com>"
    ],
@@ -12,7 +12,7 @@
          "abstract": "Measure the recall of a vector index and compare it with the value you approved",
          "file": "pg_recall_guard--0.2.0.sql",
          "docfile": "README.md",
-         "version": "0.2.11"
+         "version": "0.3.0"
       }
    },
    "prereqs": {

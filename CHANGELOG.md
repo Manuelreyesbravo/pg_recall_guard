@@ -4,19 +4,28 @@ Versions are released on [PGXN](https://pgxn.org/dist/pg_recall_guard/). Each
 upgrade script (`pg_recall_guard--OLD--NEW.sql`) documents, in its own header,
 exactly what changed and why; that is the authoritative per-version record.
 
-## Unreleased
+## 0.3.0 -- RELEASE-DATE
 
-Documentation only so far; no object changes.
-
-* README: what lowers the recall of an approximate index (rows deleted or updated in
-  an hnsw index before VACUUM, an ivfflat index built from data that has changed);
-  the quickstart needs an index to measure; the self-match row counts against
-  `hnsw.ef_search`; row level security applies to the role that measures, and can
-  make a healthy index read `critical`; a `SET` still changes the verdict for access
-  methods whose settings are not `hnsw.*`, `ivfflat.*` or `diskann.*`; renaming the
-  indexed column breaks its baseline; `check()` keeps its locks until its
-  transaction ends; a gist index on `box` is listed but cannot be measured;
-  PostgreSQL 14 is out of support.
+* **A table whose row level security applies to the caller is not measured.** Its policies
+  ran as that role and removed rows after the index had chosen its candidates, so a healthy
+  index read `critical` for the monitoring role the README describes. `measure()` and
+  `evaluate_query()` raise, and `check()` answers `COULD NOT MEASURE`: a monitor that read
+  `critical` for such a table reads that now. Measure it as the table's owner, a superuser or
+  a role with `BYPASSRLS` (`make check-audit` RG-S2).
+* **Renaming the indexed column keeps the baseline.** `vector_indexes` named the column as
+  the index does, and `RENAME COLUMN` does not rename the index's column, so `check()`
+  answered `COULD NOT MEASURE` after a rename (RG-S3). An expression index is refused by
+  `measure()` before it samples the table.
+* The comments of `vector_indexes`, `baselines` and `check()` say what each one is. The
+  extension's own comment changes for new installations only: PostgreSQL does not change
+  it on `ALTER EXTENSION UPDATE`.
+* README: what lowers the recall of an approximate index (rows deleted or updated in an
+  hnsw index before VACUUM, an ivfflat index built from data that has changed); the
+  quickstart needs an index to measure; the self-match row counts against
+  `hnsw.ef_search`; a `SET` still changes the verdict for access methods whose settings are
+  not `hnsw.*`, `ivfflat.*` or `diskann.*`; `check()` keeps its locks until its transaction
+  ends; a gist index on `box` is listed but cannot be measured; PostgreSQL 14 is out of
+  support.
 * META.json: the abstract says the problem instead of the mechanism.
 
 ## 0.2.11 -- 2026-11-25
