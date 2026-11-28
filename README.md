@@ -221,7 +221,7 @@ to 18.6 and 19rc1, including `make installcheck-vector` (pgvector 0.8.6) on 13 t
 |:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | ✓  | ✓  | ✓  | ✓  | ✓  | ✓  | ✓  | ✓  | ✓  | ✓  |
 
-10 to 13 no longer receive updates from the PostgreSQL project.
+10 to 14 no longer receive updates from the PostgreSQL project.
 
 ## Install
 
