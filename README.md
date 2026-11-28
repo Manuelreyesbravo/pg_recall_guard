@@ -92,6 +92,13 @@ at `ef_search = 1` the naive version cannot report less than `0.1000`; this one
 reports what the index returns, `0.002` in the table above, and
 `test/sql/vector.sql` asserts it falls below `0.10`.
 
+The extra row comes out of the search's budget: unless iterative scans are on,
+hnsw returns at most `hnsw.ef_search` rows. Keep `k` below `ef_search`; with `k`
+equal to it the measured recall cannot pass `(ef_search - 1) / k`, 0.975 at the
+default of 40.
+At `ef_search = 1` the index returns one row, the query's own, which is why the
+table above reads near zero there.
+
 **Recall is judged by distance, ties included** (0.2.7). A returned neighbour is
 a hit if it is no farther than the k-th exact one: with duplicate vectors -- a
 chunk stored twice -- an index cannot be asked which of two identical rows to
