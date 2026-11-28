@@ -12,6 +12,9 @@
 --     column that no longer exists, and check() answered COULD NOT MEASURE on a healthy index
 --     (RG-S3). An expression index now has no column name, and measure() refuses it before it
 --     samples the table, with the error evaluate_query() gives.
+--   * The object comments of vector_indexes, baselines and check() say what each one is,
+--     without the claim that the view works for any vector extension, and the comments inside
+--     measure() and evaluate_query() no longer carry the version that introduced each line.
 
 \echo Use "ALTER EXTENSION pg_recall_guard UPDATE TO '0.3.0'" to load this file. \quit
 
@@ -91,13 +94,13 @@ BEGIN
         RAISE EXCEPTION 'pg_recall_guard: % is not an index with an ordering operator', p_index
             USING HINT = 'See recall_guard.vector_indexes for the ones that are.';
     END IF;
-    -- What cannot be measured says so (0.2.8): an expression index has no column to compare
+    -- What cannot be measured says so: an expression index has no column to compare
     -- against, and a partial index answers only the queries its predicate covers.
     IF EXISTS (SELECT 1 FROM pg_index i WHERE i.indexrelid = p_index AND (i.indkey[0] = 0 OR i.indpred IS NOT NULL)) THEN
         RAISE EXCEPTION 'pg_recall_guard: % is an expression or partial index, which this cannot measure', v.index_name;
     END IF;
 
-    -- ONLY for a plain table (0.2.6): its index does not cover inheritance children.
+    -- ONLY for a plain table: its index does not cover inheritance children.
     SELECT CASE WHEN t.relkind = 'p' THEN format('%I.%I', v.schema_name, v.table_name)
                 ELSE format('ONLY %I.%I', v.schema_name, v.table_name) END,
            t.oid
@@ -111,9 +114,9 @@ BEGIN
             USING HINT = 'Measure it as a role the table''s policies do not apply to.';
     END IF;
 
-    -- Each neighbour with its distance (0.2.7): recall is judged by distance, so that two
-    -- equidistant rows are interchangeable. A row is its table and ctid (0.2.6); the literal is
-    -- cast to the column's base type (0.2.6), so a domain's CHECK never runs.
+    -- Each neighbour with its distance: recall is judged by distance, so that two
+    -- equidistant rows are interchangeable. A row is its table and ctid; the literal is
+    -- cast to the column's base type, so a domain's CHECK never runs.
     q_indexed := format(
         'SELECT array_agg(r ORDER BY d, r), array_agg(d ORDER BY d, r) FROM ('
         'SELECT tableoid::text || '':'' || ctid::text AS r, '
@@ -125,7 +128,7 @@ BEGIN
         v_limit);
     q_exact := q_indexed;
 
-    -- Indexed side: force the index and CHECK that it was used -- this index, no other (0.2.6).
+    -- Indexed side: force the index and CHECK that it was used -- this index, no other.
     PERFORM set_config('enable_seqscan', 'off', true);
     PERFORM set_config('enable_bitmapscan', 'off', true);
     EXECUTE 'EXPLAIN (FORMAT JSON) ' || q_indexed INTO plan_txt;
@@ -142,7 +145,7 @@ BEGIN
                   HINT   = 'Measuring another index, or the table without an index, would report a recall other than this one.';
     END IF;
     EXECUTE q_indexed INTO rows_idx, dist_idx;
-    -- The caller's values back (0.2.8), not the defaults: RESET undid even a SET LOCAL of theirs.
+    -- The caller's values back, not the defaults: RESET would undo a SET LOCAL of theirs.
     PERFORM set_config('enable_seqscan', prev_seq, true);
     PERFORM set_config('enable_bitmapscan', prev_bmp, true);
 
@@ -185,7 +188,7 @@ BEGIN
         RAISE EXCEPTION 'pg_recall_guard: the ground truth came back empty for %', v.index_name;
     END IF;
 
-    -- A hit is a returned neighbour no farther than the k-th exact one (0.2.7). The tolerance
+    -- A hit is a returned neighbour no farther than the k-th exact one. The tolerance
     -- absorbs the last bits of floating point, not a real difference in distance.
     kth := dist_exact[n_exact];
     SELECT count(*) INTO hits
@@ -214,7 +217,6 @@ DECLARE
     n        int     := 0;
     r        numeric;
 BEGIN
-    -- Bounded, and a clear word for a NULL (0.2.8).
     IF p_index IS NULL OR p_k IS NULL OR p_sample_size IS NULL THEN
         RAISE EXCEPTION 'pg_recall_guard: measure needs an index, k and a sample size';
     END IF;
@@ -242,9 +244,9 @@ BEGIN
             USING HINT = 'Measure it as a role the table''s policies do not apply to.';
     END IF;
 
-    -- At random, among the rows that have a vector (0.2.8). SYSTEM_ROWS took contiguous rows and
-    -- filtered NULLs after: a sample was one cluster, or empty. A large table is thinned with
-    -- BERNOULLI first, four times the sample; if that comes back short, the whole table is drawn.
+    -- At random, among the rows that have a vector. A large table is thinned with
+    -- BERNOULLI first, four times the sample; if that comes back short, the whole
+    -- table is drawn.
     IF est > 50000 THEN
         sampling := format('TABLESAMPLE BERNOULLI (%s)', least(100, greatest(0.001, 400.0 * p_sample_size / est)));
     END IF;
@@ -276,3 +278,14 @@ BEGIN
     RETURN round(total / n, 4);
 END;
 $$;
+
+COMMENT ON VIEW recall_guard.vector_indexes IS
+    'Indexes that can answer ORDER BY on a distance operator, found through the catalog '
+    'rather than by extension name.';
+
+COMMENT ON TABLE recall_guard.baselines IS
+    'The recall the owner accepted for each index; check() compares against it.';
+
+COMMENT ON FUNCTION recall_guard.check() IS
+    'Measures every approved index again and compares it with its baseline. '
+    'Meant to run on a schedule.';
