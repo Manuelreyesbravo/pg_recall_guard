@@ -17,6 +17,9 @@ This extension measures the recall of any vector index against exact ground trut
 records the number you accepted as good, and tells you when it drifts.
 
 ```sql
+-- It measures an index that is already there. With pgvector, for example:
+--   CREATE EXTENSION vector;
+--   CREATE INDEX items_hnsw ON items USING hnsw (embedding vector_cosine_ops);
 CREATE EXTENSION pg_recall_guard;
 
 -- What can be measured? Discovered from the catalog, no configuration.
@@ -29,7 +32,7 @@ SELECT index_name, table_name, access_method, operator
 --  public.docs_dann  | docs       | diskann       | <=>
 
 -- Record what you consider good.
-SELECT recall_guard.approve('items_hnsw', p_k => 10, p_sample_size => 100);
+SELECT recall_guard.approve('items_hnsw', p_k => 10, p_sample_size => 30);
 
 -- Later — from pg_cron, from your monitoring, from a shell:
 SELECT * FROM recall_guard.check();
