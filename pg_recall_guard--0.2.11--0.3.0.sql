@@ -111,7 +111,7 @@ BEGIN
       FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid WHERE i.indexrelid = p_index;
     -- Under row level security the query would be the policy's, not the index's:
     -- rows the policy removes after the index has chosen read as misses.
-    IF row_security_active(v_table::regclass) THEN
+    IF row_security_active(v_table) THEN
         RAISE EXCEPTION
             'pg_recall_guard: row level security applies to % for this role',
             format('%I.%I', v.schema_name, v.table_name)
@@ -243,7 +243,7 @@ BEGIN
       FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid WHERE i.indexrelid = p_index;
     -- Under row level security the query would be the policy's, not the index's:
     -- rows the policy removes after the index has chosen read as misses.
-    IF row_security_active(v_table::regclass) THEN
+    IF row_security_active(v_table) THEN
         RAISE EXCEPTION
             'pg_recall_guard: row level security applies to % for this role',
             format('%I.%I', v.schema_name, v.table_name)
