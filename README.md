@@ -117,10 +117,9 @@ column that cast would evaluate the domain's `CHECK` constraints -- functions th
 owner may add after the index was approved -- as whoever runs `check()`.
 
 **A table whose row level security applies to the caller is not measured** (0.3.0).
-Its policies would run as that role and remove rows after the index has picked its
-candidates, so a healthy index would read `critical`. `measure()` raises instead,
-and `check()` answers `COULD NOT MEASURE`. Up to 0.2.11 such a table was measured,
-and a healthy index could read `critical`.
+Its policies remove rows after the index has picked its candidates, so up to 0.2.11
+a healthy index could read `critical`. `measure()` raises instead, and `check()`
+answers `COULD NOT MEASURE`.
 
 ## It measures the index you approved, from any session
 
@@ -191,11 +190,10 @@ GRANT USAGE ON SEQUENCE recall_guard.measurements_id_seq TO monitor;
 
 It then sees and measures only the baselines of tables it may read. A table with row
 level security is measured only by a role its policies do not apply to: the table's
-owner (unless the table forces row security), a superuser, or a role with
-`BYPASSRLS`. Approving stays with
-whom you grant `INSERT`/`UPDATE` on `baselines`. Up to 0.2.9 even these grants were not
-enough: a helper `measure()` calls was revoked from `PUBLIC` (fixed in 0.2.10;
-`make check-audit` RG-S1).
+owner (unless the table forces row security), a superuser, or a role with `BYPASSRLS`.
+Approving stays with whom you grant `INSERT`/`UPDATE` on `baselines`. Up to 0.2.9 even
+these grants were not enough: a helper `measure()` calls was revoked from `PUBLIC`
+(fixed in 0.2.10; `make check-audit` RG-S1).
 
 ## Cost
 
