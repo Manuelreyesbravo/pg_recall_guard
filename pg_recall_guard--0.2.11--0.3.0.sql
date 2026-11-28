@@ -46,8 +46,8 @@ JOIN pg_catalog.pg_class     t  ON t.oid  = i.indrelid
 JOIN pg_catalog.pg_namespace n  ON n.oid  = t.relnamespace
 JOIN pg_catalog.pg_am        am ON am.oid = c.relam
 JOIN pg_catalog.pg_opclass   oc ON oc.oid = i.indclass[0]
--- The table's column, not the index's: RENAME COLUMN does not rename the index's
--- own. An expression index has none.
+-- The table's column, not the index's: RENAME COLUMN leaves the index's own
+-- column name as it was. An expression index has none.
 LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
 JOIN pg_catalog.pg_amop      ao ON ao.amopfamily = oc.opcfamily AND ao.amoppurpose = 'o'
 JOIN pg_catalog.pg_operator  op ON op.oid = ao.amopopr
