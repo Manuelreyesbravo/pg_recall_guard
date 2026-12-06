@@ -4,7 +4,7 @@ Versions are released on [PGXN](https://pgxn.org/dist/pg_recall_guard/). Each
 upgrade script (`pg_recall_guard--OLD--NEW.sql`) documents, in its own header,
 exactly what changed and why; that is the authoritative per-version record.
 
-## 0.3.0 -- RELEASE-DATE
+## 0.3.0 -- 2026-12-06
 
 * **A table whose row level security applies to the caller is not measured.** Its policies
   ran as that role and removed rows after the index had chosen its candidates, so a healthy
